@@ -1,7 +1,9 @@
 //! 窗口类名与桌面前台检测。
 
 use windows::Win32::Foundation::*;
-use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITOR_DEFAULTTONEAREST, MONITORINFO};
+use windows::Win32::Graphics::Gdi::{
+    GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// 读取窗口类名（UTF-16 缓冲）。
@@ -29,10 +31,7 @@ pub fn is_desktop_in_foreground() -> bool {
             return false;
         }
         let class_name = get_window_class_name(hwnd);
-        if class_name == "WorkerW" || class_name == "Progman" {
-            return true;
-        }
-        false
+        class_name == "WorkerW" || class_name == "Progman"
     }
 }
 
@@ -53,8 +52,9 @@ pub fn is_foreground_fullscreen() -> bool {
         if hmon.is_invalid() {
             return false;
         }
-        let mut mi = MONITORINFO::default();
-        mi.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        // cbSize 必须在调用前填好，否则 GetMonitorInfoW 会失败
+        let mut mi =
+            MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
         if !GetMonitorInfoW(hmon, &mut mi).as_bool() {
             return false;
         }
