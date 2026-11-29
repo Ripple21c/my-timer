@@ -55,15 +55,6 @@ where
     Ok(())
 }
 
-/// 欢迎测试命令。
-///
-/// * `name` - 问候的名字
-#[tauri::command]
-pub fn greet(name: &str) -> String {
-    // 格式化返回的问候语
-    format!("你好，{}！此问候来自 Rust 后端。", name)
-}
-
 /// 切换日历窗口的显示或隐藏状态。
 ///
 /// * `state` - 注入的应用状态

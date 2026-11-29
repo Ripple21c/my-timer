@@ -17,12 +17,12 @@ mod windows_hook;
 use commands::{
     apply_custom_clock_text, get_clock_text, get_macos_tray_bar_icon,
     get_macos_tray_date_icon_style, get_macos_tray_icon_px, get_macos_tray_title_template,
-    get_supported_window_effects, get_system_time_millis_since_epoch, greet, hide_calendar,
-    open_main_window, popup_ready,
-    restore_default_clock, set_calendar_pin, set_desktop_widget_enabled,
-    set_macos_tray_bar_icon, set_macos_tray_date_icon_style, set_macos_tray_icon_px,
-    set_macos_tray_title_template, set_macos_vibrancy, set_taskbar_widget_enabled_command,
-    show_calendar, test_clock_detection, toggle_calendar, toggle_calendar_at_position,
+    get_supported_window_effects, get_system_time_millis_since_epoch, hide_calendar,
+    open_main_window, popup_ready, restore_default_clock, set_calendar_pin,
+    set_desktop_widget_enabled, set_macos_tray_bar_icon, set_macos_tray_date_icon_style,
+    set_macos_tray_icon_px, set_macos_tray_title_template, set_macos_vibrancy,
+    set_taskbar_widget_enabled_command, show_calendar, test_clock_detection, toggle_calendar,
+    toggle_calendar_at_position,
 };
 #[cfg(desktop)]
 use menu::handle_menu_event;
@@ -93,6 +93,16 @@ pub fn run() {
 
     // 构建 Tauri 应用
     let build_result = tauri::Builder::default()
+        // 日志：调试构建输出到标准输出；发布构建只保留 info 及以上并写入日志文件
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .level(if cfg!(debug_assertions) {
+                    log::LevelFilter::Debug
+                } else {
+                    log::LevelFilter::Info
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_single_instance::init(|app, _, _cwd| {
@@ -114,7 +124,6 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             // 注册前端可调用的命令
             get_system_time_millis_since_epoch,
-            greet,
             popup_ready,
             toggle_calendar,
             show_calendar,
@@ -174,7 +183,9 @@ pub fn run() {
             });
         }
         Err(e) => {
-            eprintln!("运行 Tauri 应用时出错: {}", e);
+            // 日志插件随 Builder 一起构建，此时可能尚未生效，仍保留 stderr 输出
+            log::error!("运行 Tauri 应用时出错: {e}");
+            eprintln!("运行 Tauri 应用时出错: {e}");
         }
     }
 }
@@ -186,12 +197,14 @@ pub fn run() {
     // 构建并运行 Tauri 移动端应用
     let result = tauri::Builder::default()
         // 为前端平台识别提供移动端可用的系统信息插件。
+        .plugin(tauri_plugin_log::Builder::new().build())
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .run(tauri::generate_context!());
 
     if let Err(e) = result {
-        eprintln!("运行 Tauri 应用时出错: {}", e);
+        log::error!("运行 Tauri 应用时出错: {e}");
+        eprintln!("运行 Tauri 应用时出错: {e}");
     }
 }

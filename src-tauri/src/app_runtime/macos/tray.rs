@@ -287,7 +287,7 @@ pub fn schedule_startup_popup(app_handle: AppHandle, state: &State<'_, AppState>
                 if let Ok(mut window_manager_guard) = shared_window_manager.lock() {
                     if let Some(calendar_window_manager) = window_manager_guard.as_mut() {
                         if let Err(error) = calendar_window_manager.show_popup_near_clock() {
-                            eprintln!("macOS 启动时展示日历弹窗失败: {}", error);
+                            log::error!("macOS 启动时展示日历弹窗失败: {error}");
                         }
                     }
                 }

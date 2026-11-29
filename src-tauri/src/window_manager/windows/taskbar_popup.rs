@@ -42,7 +42,7 @@ impl PopupManager for CalendarWindowManager {
             // 如果窗口刚被创建且前端尚未就绪，则缓存系统时钟附近展示请求
             if !has_live_popup_window {
                 self.pending_popup_click_position = Some(PENDING_SHOW_NEAR_CLOCK);
-                println!("日历窗口已创建，等待前端就绪信号");
+                log::debug!("日历窗口已创建，等待前端就绪信号");
                 return Ok(());
             }
 
@@ -55,7 +55,7 @@ impl PopupManager for CalendarWindowManager {
                     &popup_window,
                     Some(tauri::PhysicalPosition { x: popup_x, y: popup_y }),
                 )?;
-                println!("日历窗口已显示在位置 ({}, {})", popup_x, popup_y);
+                log::debug!("日历窗口已显示在位置 ({popup_x}, {popup_y})");
             } else {
                 self.present_popup_window(&popup_window, None)?;
             }
@@ -77,21 +77,19 @@ impl PopupManager for CalendarWindowManager {
             if !has_live_popup_window {
                 // 记录点击坐标，待前端准备好后再展示
                 self.pending_popup_click_position = Some((click_x, click_y));
-                println!("日历窗口已创建，等待前端就绪后再按坐标显示");
+                log::debug!("日历窗口已创建，等待前端就绪后再按坐标显示");
                 return Ok(());
             }
 
             let popup_window = popup_window.clone();
             // 计算安全的窗口显示位置，防止超出屏幕
             let (popup_x, popup_y) = self.calculate_safe_position(click_x, click_y);
-            println!("🎯 计算出的窗口位置: ({}, {})", popup_x, popup_y);
             self.present_popup_window(
                 &popup_window,
                 Some(tauri::PhysicalPosition { x: popup_x, y: popup_y }),
             )?;
-            println!(
-                "✅ 日历窗口已使用Tauri原生API定位: 点击位置({}, {}) -> 窗口位置: ({}, {})",
-                click_x, click_y, popup_x, popup_y
+            log::debug!(
+                "日历窗口已定位: 点击位置({click_x}, {click_y}) -> 窗口位置: ({popup_x}, {popup_y})"
             );
         }
         Ok(())
@@ -101,7 +99,7 @@ impl PopupManager for CalendarWindowManager {
     fn on_popup_ready(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         // 如果存在挂起的坐标则进行处理
         if let Some((click_x, click_y)) = self.pending_popup_click_position.take() {
-            println!("日历前端已就绪，执行挂起的显示请求 ({}, {})", click_x, click_y);
+            log::debug!("日历前端已就绪，执行挂起的显示请求 ({click_x}, {click_y})");
             if (click_x, click_y) == PENDING_SHOW_NEAR_CLOCK {
                 self.show_popup_near_clock()?;
             } else {
@@ -323,7 +321,7 @@ impl CalendarWindowManager {
     /// 按点击点与屏幕边界规则计算安全弹窗位置。
     fn calculate_safe_position(&self, click_x: i32, click_y: i32) -> (i32, i32) {
         let (window_width, window_height) = self.calendar_physical_size();
-        println!("📐 窗口物理尺寸: {}x{}", window_width, window_height);
+        log::debug!("窗口物理尺寸: {window_width}x{window_height}");
 
         let margin = 8;
         let edge_margin = 32;
@@ -332,13 +330,14 @@ impl CalendarWindowManager {
             let screen_width = GetSystemMetrics(SM_CXSCREEN);
             let screen_height = GetSystemMetrics(SM_CYSCREEN);
 
-            println!("🖥️ 屏幕尺寸: {}x{}", screen_width, screen_height);
-            println!("🖱️ 点击位置: ({}, {})", click_x, click_y);
+            log::debug!(
+                "屏幕尺寸: {screen_width}x{screen_height}，点击位置: ({click_x}, {click_y})"
+            );
 
             let (taskbar_info, is_horizontal) =
                 if let Some((taskbar_rect, is_horizontal)) = get_taskbar_info() {
-                    println!(
-                        "🔍 检测到任务栏: 位置({}, {}, {}, {}), 水平: {}",
+                    log::debug!(
+                        "检测到任务栏: 位置({}, {}, {}, {}), 水平: {}",
                         taskbar_rect.left,
                         taskbar_rect.top,
                         taskbar_rect.right,
@@ -347,7 +346,7 @@ impl CalendarWindowManager {
                     );
                     (Some(taskbar_rect), is_horizontal)
                 } else {
-                    println!("❌ 无法检测到任务栏");
+                    log::warn!("无法检测到任务栏，按点击点估算弹出位置");
                     (None, true)
                 };
 
@@ -384,7 +383,7 @@ impl CalendarWindowManager {
                 y = screen_height - window_height - margin;
             }
 
-            println!("🎯 计算窗口位置: ({}, {})", x, y);
+            log::debug!("计算窗口位置: ({x}, {y})");
             (x, y)
         }
     }

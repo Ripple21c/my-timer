@@ -7,7 +7,7 @@ pub mod macos;
 pub mod windows;
 
 pub use common::{
-    get_system_time_millis_since_epoch, greet, hide_calendar, open_main_window, popup_ready,
+    get_system_time_millis_since_epoch, hide_calendar, open_main_window, popup_ready,
     set_calendar_pin, show_calendar, toggle_calendar, toggle_calendar_at_position,
 };
 

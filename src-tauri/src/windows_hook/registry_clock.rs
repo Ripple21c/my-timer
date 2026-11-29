@@ -134,18 +134,14 @@ pub(super) unsafe fn read_reg_dword(key: HKEY, name: windows::core::PCWSTR, defa
     }
 }
 
-/// 历史遗留：曾用于共享内存映射自定义时钟文本；现已无操作，保留以兼容调用点。
-fn clear_clock_text_mapping() {
-    // 共享内存映射逻辑已移除，此处保留空函数以兼容现有调用
-}
-
 /// 使任务栏时钟控件立即重绘，并在必要时翻转「系统时钟显示秒」以强制刷新。
 fn force_refresh_clock_window() {
     unsafe {
-        println!("🔄 执行任务栏时钟刷新...");
+        log::debug!("执行任务栏时钟刷新...");
 
+        let mut refreshed = false;
         if let Some(clock_hwnd) = find_clock_window() {
-            println!("📍 找到时钟窗口，执行直接重绘");
+            log::debug!("找到时钟窗口，执行直接重绘");
             let _ = InvalidateRect(Some(clock_hwnd), None, true);
             let _ = UpdateWindow(clock_hwnd);
 
@@ -155,37 +151,47 @@ fn force_refresh_clock_window() {
                     let _ = UpdateWindow(parent);
                 }
             }
+            refreshed = true;
         }
 
-        let hkey = HKEY_CURRENT_USER;
-        // 资源管理器「高级」项下的「在系统时钟中显示秒」开关
-        let subkey = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced");
-        let mut key = HKEY::default();
+        // 强制翻转「在系统时钟中显示秒」会让任务栏闪烁且拖慢响应，
+        // 仅在直接重绘没拿到时钟窗口（无法 InvalidateRect）时才作为后备手段。
+        if !refreshed {
+            toggle_show_seconds_to_refresh();
+        }
+        log::debug!("任务栏时钟刷新完成");
+    }
+}
 
-        if RegOpenKeyExW(hkey, subkey, Some(0), KEY_ALL_ACCESS, &mut key).is_ok() {
-            let original_value = read_reg_dword(key, w!("ShowSecondsInSystemClock"), 0);
+/// 后备刷新：临时翻转「在系统时钟中显示秒」再恢复，促使 Shell 重绘时钟区域。
+fn toggle_show_seconds_to_refresh() {
+    let hkey = HKEY_CURRENT_USER;
+    // 资源管理器「高级」项下的「在系统时钟中显示秒」开关
+    let subkey = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced");
+    let mut key = HKEY::default();
 
-            // 临时翻转再恢复，促使 Shell 重绘时钟区域
-            let temp_value: u32 = if original_value == 0 { 1 } else { 0 };
-
-            println!("🔄 切换秒数显示进行强制刷新: {} -> {}", original_value, temp_value);
-
-            set_registry_dword(key, w!("ShowSecondsInSystemClock"), temp_value);
-            let _ = RegFlushKey(key);
-
-            std::thread::sleep(std::time::Duration::from_millis(100));
-
-            set_registry_dword(key, w!("ShowSecondsInSystemClock"), original_value);
-            let _ = RegFlushKey(key);
-            let _ = RegCloseKey(key);
-
-            if let Some(clock_hwnd) = find_clock_window() {
-                let _ = InvalidateRect(Some(clock_hwnd), None, true);
-                let _ = UpdateWindow(clock_hwnd);
-            }
+    unsafe {
+        if RegOpenKeyExW(hkey, subkey, Some(0), KEY_ALL_ACCESS, &mut key).is_err() {
+            return;
         }
 
-        println!("✅ 任务栏时钟刷新完成");
+        let original_value = read_reg_dword(key, w!("ShowSecondsInSystemClock"), 0);
+        let temp_value: u32 = if original_value == 0 { 1 } else { 0 };
+        log::debug!("切换秒数显示进行强制刷新: {original_value} -> {temp_value}");
+
+        set_registry_dword(key, w!("ShowSecondsInSystemClock"), temp_value);
+        let _ = RegFlushKey(key);
+
+        std::thread::sleep(std::time::Duration::from_millis(100));
+
+        set_registry_dword(key, w!("ShowSecondsInSystemClock"), original_value);
+        let _ = RegFlushKey(key);
+        let _ = RegCloseKey(key);
+
+        if let Some(clock_hwnd) = find_clock_window() {
+            let _ = InvalidateRect(Some(clock_hwnd), None, true);
+            let _ = UpdateWindow(clock_hwnd);
+        }
     }
 }
 
@@ -197,7 +203,6 @@ pub fn disable_custom_clock() -> Result<()> {
     if let Ok(mut text_guard) = CUSTOM_CLOCK_TEXT.lock() {
         *text_guard = None;
     }
-    clear_clock_text_mapping();
 
     unsafe {
         // 使用 `LOCALE_NOUSEROVERRIDE` 取系统默认短时间与短日期格式（忽略当前用户覆盖层）
@@ -229,7 +234,7 @@ pub fn disable_custom_clock() -> Result<()> {
             *cache = Some(format!("{}\n{}", default_time, default_date));
         }
 
-        println!("获取到系统原始默认值 -> 时间: [{}], 日期: [{}]", default_time, default_date);
+        log::debug!("获取到系统原始默认值 -> 时间: [{default_time}], 日期: [{default_date}]");
 
         write_time_date_to_registry(
             w!("Control Panel\\International"),
@@ -261,7 +266,7 @@ pub fn disable_custom_clock() -> Result<()> {
             None,
         );
 
-        println!("已恢复为系统默认格式");
+        log::info!("已恢复为系统默认时间格式");
 
         force_refresh_clock_window();
     }
@@ -284,7 +289,7 @@ pub fn set_custom_clock_text(custom_text: &str) -> Result<bool> {
 
     let result = update_taskbar_clock_display()?;
 
-    println!("🔄 立即强制刷新任务栏...");
+    log::debug!("立即强制刷新任务栏...");
     force_refresh_clock_window();
 
     Ok(result)
@@ -294,7 +299,7 @@ pub fn set_custom_clock_text(custom_text: &str) -> Result<bool> {
 pub fn get_current_system_time_format() -> Result<String> {
     if let Ok(text_guard) = CUSTOM_CLOCK_TEXT.lock() {
         if let Some(custom_text) = text_guard.clone() {
-            println!("返回用户自定义文本: {:?}", custom_text);
+            log::debug!("返回用户自定义文本: {custom_text:?}");
             return Ok(custom_text);
         }
     }
@@ -322,7 +327,7 @@ pub fn get_current_system_time_format() -> Result<String> {
             }
             Ok(text)
         } else {
-            println!("打开注册表失败，使用默认值");
+            log::warn!("打开注册表失败，使用默认值");
             let text = "HH:mm\nyyyy/M/d".to_string();
             if let Ok(mut cache) = CLOCK_TEXT_CACHE.lock() {
                 *cache = Some(text.clone());
@@ -337,7 +342,7 @@ pub fn update_taskbar_clock_display() -> Result<bool> {
     let custom_text = {
         if let Ok(enabled) = CUSTOM_CLOCK_ENABLED.lock() {
             if !*enabled {
-                println!("自定义时钟功能已禁用，跳过更新");
+                log::debug!("自定义时钟功能已禁用，跳过更新");
                 return Ok(false);
             }
         }
@@ -346,17 +351,17 @@ pub fn update_taskbar_clock_display() -> Result<bool> {
             match text_guard.clone() {
                 Some(text) => text,
                 None => {
-                    println!("未设置自定义时钟文本，跳过更新");
+                    log::debug!("未设置自定义时钟文本，跳过更新");
                     return Ok(false);
                 }
             }
         } else {
-            println!("无法获取自定义时钟文本，跳过更新");
+            log::warn!("无法获取自定义时钟文本，跳过更新");
             return Ok(false);
         }
     };
 
-    println!("准备更新任务栏时钟显示: {:?}", custom_text);
+    log::debug!("准备更新任务栏时钟显示: {custom_text:?}");
 
     update_system_time_format(&custom_text)?;
 
@@ -383,7 +388,7 @@ pub fn update_system_time_format(custom_text: &str) -> Result<()> {
             (sanitized.clone(), None)
         };
 
-        println!("即将写入注册表 -> sShortTime: [{}]", time_part);
+        log::debug!("即将写入注册表 -> sShortTime: [{time_part}]");
 
         write_time_date_to_registry(
             w!("Control Panel\\International"),
@@ -405,7 +410,7 @@ pub fn update_system_time_format(custom_text: &str) -> Result<()> {
             let show_seconds: u32 = if has_seconds { 1 } else { 0 };
             set_registry_dword(key_adv, w!("ShowSecondsInSystemClock"), show_seconds);
             let _ = RegCloseKey(key_adv);
-            println!("已同步 ShowSecondsInSystemClock 为 {}", show_seconds);
+            log::debug!("已同步 ShowSecondsInSystemClock 为 {show_seconds}");
         }
 
         let _ = SendMessageTimeoutW(
@@ -418,7 +423,7 @@ pub fn update_system_time_format(custom_text: &str) -> Result<()> {
             None,
         );
 
-        println!("✅ 注册表写入并通知系统完成");
+        log::debug!("注册表写入并通知系统完成");
     }
     Ok(())
 }

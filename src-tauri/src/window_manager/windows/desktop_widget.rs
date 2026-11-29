@@ -26,7 +26,7 @@ fn pin_window_to_desktop(desktop_widget_window: &WebviewWindow) {
                     0,
                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW,
                 );
-                println!("✅ 桌面日历窗口已挂接到 Progman（GWLP_HWNDPARENT）");
+                log::debug!("桌面日历窗口已挂接到 Progman（GWLP_HWNDPARENT）");
             }
         }
     }

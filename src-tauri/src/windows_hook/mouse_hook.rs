@@ -65,7 +65,7 @@ impl WindowsHookManager {
                 *handle = Some(hook.0 as isize);
             }
 
-            println!("Windows 鼠标钩子安装成功");
+            log::debug!("Windows 鼠标钩子安装成功");
             Ok(())
         }
     }
@@ -76,7 +76,7 @@ impl WindowsHookManager {
             if let Ok(mut handle) = HOOK_HANDLE.lock() {
                 if let Some(hook) = handle.take() {
                     UnhookWindowsHookEx(HHOOK(hook as *mut c_void))?;
-                    println!("Windows 鼠标钩子已卸载");
+                    log::debug!("Windows 鼠标钩子已卸载");
                 }
             }
             Ok(())
@@ -120,17 +120,17 @@ pub fn start_hook_message_thread() {
                         if let Ok(mut handle) = HOOK_HANDLE.lock() {
                             *handle = Some(hook.0 as isize);
                         }
-                        println!("✅ 已在专用消息泵线程上安装鼠标钩子");
+                        log::info!("已在专用消息泵线程上安装鼠标钩子");
                         // 初始化时做一次 UIA 取矩形；钩子回调内只读缓存，不得在此线程之外重复轮询刷新。
                         update_clock_area_cache();
                     }
                     Err(e) => {
-                        eprintln!("❌ 安装鼠标钩子失败: {:?}", e);
+                        log::error!("安装鼠标钩子失败: {e:?}");
                         return;
                     }
                 }
             } else {
-                eprintln!("❌ 钩子线程无法获取模块句柄");
+                log::error!("钩子线程无法获取模块句柄");
                 return;
             }
 

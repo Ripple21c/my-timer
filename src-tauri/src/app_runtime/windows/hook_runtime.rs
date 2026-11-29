@@ -43,7 +43,7 @@ pub fn start_taskbar_runtime(app_handle: AppHandle, state: &AppState) {
         if let Ok(mut hook_manager_guard) = shared_hook_manager.lock() {
             *hook_manager_guard = Some(runtime_hook_manager);
         }
-        println!("Windows 钩子系统已初始化");
+        log::info!("Windows 钩子系统已初始化");
     });
 }
 
@@ -81,9 +81,9 @@ fn handle_left_click(
     if let Ok(mut window_manager_guard) = window_manager.lock() {
         if let Some(calendar_window_manager) = window_manager_guard.as_mut() {
             if let Err(error) = calendar_window_manager.toggle_popup_at_position(click_x, click_y) {
-                eprintln!("❌ 切换日历窗口失败: {}", error);
+                log::error!("切换日历窗口失败: {error}");
                 if let Err(fallback_error) = calendar_window_manager.toggle_popup() {
-                    eprintln!("❌ 回退到默认切换也失败: {}", fallback_error);
+                    log::error!("回退到默认切换也失败: {fallback_error}");
                 }
             }
         }

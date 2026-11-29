@@ -109,7 +109,7 @@ pub fn setup_desktop_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error:
         if let Err(error) =
             super::windows::startup::initialize_window_manager_for_windows(app_handle, &app_state)
         {
-            eprintln!("创建日历窗口管理器失败: {}", error);
+            log::error!("创建日历窗口管理器失败: {error}");
             return Ok(());
         }
 
@@ -132,7 +132,7 @@ pub fn setup_desktop_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error:
         let window_manager = match CalendarWindowManager::new(app_handle) {
             Ok(manager) => manager,
             Err(error) => {
-                eprintln!("创建日历窗口管理器失败: {}", error);
+                log::error!("创建日历窗口管理器失败: {error}");
                 return Ok(());
             }
         };
@@ -153,7 +153,7 @@ pub fn setup_desktop_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error:
                 if let Ok(mut guard) = window_manager.lock() {
                     if let Some(manager) = guard.as_mut() {
                         if let Err(error) = manager.preload_popup() {
-                            eprintln!("预加载日历弹窗失败: {}", error);
+                            log::error!("预加载日历弹窗失败: {error}");
                         }
                     }
                 }

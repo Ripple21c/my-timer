@@ -27,16 +27,34 @@ const PopupWindow = (): ReactElement => {
     let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
 
+    /** 立即通知后端就绪；成功后停止监听，失败则保留监听与兜底定时器以便重试。 */
     const fireReady = (): void => {
       if (cancelled || readyCalled.current) return;
-      readyCalled.current = true;
-      if (fallbackTimer !== undefined) {
-        clearTimeout(fallbackTimer);
+      // 后端可能因「任务栏弹窗功能未启用」等原因拒绝；此时保持未就绪状态，
+      // 下次尺寸变化或兜底定时器会重试，避免出现未处理的 Promise 拒绝。
+      invoke('popup_ready')
+        .then(() => {
+          readyCalled.current = true;
+          if (fallbackTimer !== undefined) {
+            clearTimeout(fallbackTimer);
+            fallbackTimer = undefined;
+          }
+          unlistenResize?.();
+          resizeObserver?.disconnect();
+        })
+        .catch((error: unknown) => {
+          console.warn('[popup_ready] 通知后端就绪失败，稍后重试', error);
+          scheduleFallbackRetry();
+        });
+    };
+
+    /** 安排一次兜底重试：极端情况下尺寸事件不再触发时仍能解锁后端挂起的展示。 */
+    const scheduleFallbackRetry = (): void => {
+      if (cancelled || readyCalled.current || fallbackTimer !== undefined) return;
+      fallbackTimer = setTimeout(() => {
         fallbackTimer = undefined;
-      }
-      unlistenResize?.();
-      resizeObserver?.disconnect();
-      void invoke('popup_ready');
+        fireReady();
+      }, 450);
     };
 
     const tryFireWhenSized = async (): Promise<void> => {
@@ -78,10 +96,7 @@ const PopupWindow = (): ReactElement => {
       });
     });
 
-    // 与原先「轮询结束必发」一致：极端情况下尺寸事件未触发时仍解锁后端挂起的展示
-    fallbackTimer = setTimeout(() => {
-      fireReady();
-    }, 450);
+    scheduleFallbackRetry();
 
     return () => {
       cancelled = true;

@@ -24,7 +24,7 @@ pub fn toggle_popup_by_click(
     if let Ok(mut window_manager_guard) = window_manager.lock() {
         if let Some(calendar_window_manager) = window_manager_guard.as_mut() {
             if let Err(error) = calendar_window_manager.toggle_popup_at_position(click_x, click_y) {
-                eprintln!("在点击位置切换弹窗失败: {}", error);
+                log::error!("在点击位置切换弹窗失败: {error}");
             }
             return true;
         }
